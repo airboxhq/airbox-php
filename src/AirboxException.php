@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Outbox;
+namespace Airbox;
 
 /**
  * A request the API refused, or one that never reached it. `errorCode` is the API's own code, such as
  * `outside_window`, and `requestId` is what to quote to support.
  */
-final class OutboxException extends \RuntimeException
+final class AirboxException extends \RuntimeException
 {
     public function __construct(
         public readonly string $errorCode,

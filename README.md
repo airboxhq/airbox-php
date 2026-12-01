@@ -1,13 +1,13 @@
-# Outbox PHP SDK
+# Airbox PHP SDK
 
 WhatsApp and Instagram messages through one REST API, from PHP.
 
-> Early release (0.0.1): sending and reading messages. Media, templates, consent and channels come next.
+> Early release (0.1.0): sending and reading messages. Media, templates, consent and channels come next.
 
 ## Install
 
 ```bash
-composer require outboxhq/outbox-php
+composer require airboxhq/airbox-php
 ```
 
 PHP 8.1 or newer, with the `curl` and `json` extensions.
@@ -19,7 +19,7 @@ PHP 8.1 or newer, with the `curl` and `json` extensions.
 
 require __DIR__.'/vendor/autoload.php';
 
-$client = new Outbox\Client(getenv('WHATSAPP_API_KEY'));
+$client = new Airbox\Client(getenv('WHATSAPP_API_KEY'));
 
 $data = $client->messages->send([
     'to' => '+77011234567',
@@ -43,12 +43,12 @@ echo $message['status'];
 
 ## Errors
 
-A refused request throws `Outbox\OutboxException` with the API's own code and the request id:
+A refused request throws `Airbox\AirboxException` with the API's own code and the request id:
 
 ```php
 try {
     $client->messages->send([...]);
-} catch (Outbox\OutboxException $e) {
+} catch (Airbox\AirboxException $e) {
     echo $e->errorCode, ': ', $e->getMessage(), ' (', $e->requestId, ')';
 }
 ```

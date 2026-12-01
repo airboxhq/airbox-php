@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Outbox;
+namespace Airbox;
 
 /**
  * Messages: send one to a customer on WhatsApp or Instagram, and read one back with its status.
