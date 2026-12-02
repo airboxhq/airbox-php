@@ -2,7 +2,7 @@
 
 WhatsApp and Instagram messages through one REST API, from PHP.
 
-> Early release (0.1.0): sending and reading messages. Media, templates, consent and channels come next.
+Version 0.2.0 covers the whole API: messages, templates, media, contacts, channels and the test endpoint.
 
 ## Install
 
@@ -12,34 +12,95 @@ composer require airboxhq/airbox-php
 
 PHP 8.1 or newer, with the `curl` and `json` extensions.
 
-## Send a message
+## Make the client
 
 ```php
 <?php
 
 require __DIR__.'/vendor/autoload.php';
 
-$client = new Airbox\Client(getenv('WHATSAPP_API_KEY'));
-
-$data = $client->messages->send([
-    'to' => '+77011234567',
-    'channel' => 'whatsapp',
-    'type' => 'text',
-    'text' => ['body' => 'Your order is ready'],
-], ['idempotency_key' => 'order-1042']);
-
-print_r($data);
+$client = new Airbox\Client(getenv('AIRBOX_API_KEY'));
 ```
 
-A test key sends to the simulator, so you can try every call before connecting a number.
+A test key sends to the simulator, so you can try every call before connecting a number. Set `AIRBOX_BASE_URL` or pass a second argument to use another API address.
 
-## Read a message back
+The shortcuts take camelCase (`mediaId`) or the API's snake_case (`media_id`). `send()` sends its body as given, in the API's own keys. Answers keep the API's own keys.
+
+## Messages
 
 ```php
-$message = $client->messages->get($data['id']);
+$message = $client->messages->sendText(
+    ['to' => '+77011234567', 'body' => 'Your order is ready'],
+    ['idempotency_key' => 'order-1042'],
+);
 
-echo $message['status'];
+echo $client->messages->get($message['id'])['status'];
 ```
+
+`sendText` answers on the channel the customer last wrote on. Pass `'channel' => 'whatsapp'` to choose one.
+
+The same goes for `sendImage`, `sendVideo`, `sendAudio` and `sendVoice`. Give each a `url` or a `mediaId`. Images and videos take a `caption` too.
+
+```php
+$client->messages->sendImage(['to' => '+77011234567', 'url' => 'https://example.com/order.jpg', 'caption' => 'Your order']);
+```
+
+`send` takes the whole body of `POST /messages` as you write it.
+
+## Templates
+
+```php
+$templates = $client->templates->list();
+
+$client->templates->send('order_ready', [
+    'to' => '+77011234567',
+    'language' => 'ru',
+    'parameters' => ['1042'],
+]);
+```
+
+`parameters` is a list of strings or a map of strings. Templates go out on WhatsApp.
+
+## Media
+
+```php
+$media = $client->media->upload('/path/to/order.jpg');
+
+$client->messages->sendImage(['to' => '+77011234567', 'mediaId' => $media['id']]);
+
+file_put_contents('copy.jpg', $client->media->download($media['id']));
+```
+
+`upload` takes a path or a string of bytes. For bytes, pass `['filename' => 'order.jpg', 'content_type' => 'image/jpeg']` as the second argument. `download` returns the file's bytes.
+
+## Contacts
+
+```php
+$client->contacts->grantConsent('+77011234567');
+$client->contacts->withdrawConsent('+77011234567');
+```
+
+Record consent only when the customer really gave it.
+
+## Channels
+
+```php
+foreach ($client->channels->list() as $channel) {
+    echo $channel['channel'], ': ', $channel['status'], PHP_EOL;
+}
+```
+
+## Test
+
+```php
+$client->test->inbound([
+    'from' => '+77011234567',
+    'text' => ['body' => 'Hello! When will my order be ready?'],
+    'name' => 'Asel',
+]);
+```
+
+Only a test key may call it. A live key gets the `test_key_required` error.
 
 ## Errors
 
@@ -47,11 +108,22 @@ A refused request throws `Airbox\AirboxException` with the API's own code and th
 
 ```php
 try {
-    $client->messages->send([...]);
+    $client->messages->sendText(['to' => '+77011234567', 'body' => 'Hi']);
 } catch (Airbox\AirboxException $e) {
     echo $e->errorCode, ': ', $e->getMessage(), ' (', $e->requestId, ')';
 }
 ```
+
+`$e->status` is the HTTP status. A request that never reached the API throws with the code `network_error`.
+
+## Tests
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+The tests need no network. They run against a small local server.
 
 ## License
 

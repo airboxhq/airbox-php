@@ -11,9 +11,19 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://crm.fintelligence.kz/api/v1';
 
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
 
     public readonly Messages $messages;
+
+    public readonly Templates $templates;
+
+    public readonly Media $media;
+
+    public readonly Contacts $contacts;
+
+    public readonly Channels $channels;
+
+    public readonly Test $test;
 
     private readonly string $baseUrl;
 
@@ -29,6 +39,11 @@ final class Client
 
         $this->baseUrl = rtrim($baseUrl ?? (getenv('AIRBOX_BASE_URL') ?: self::DEFAULT_BASE_URL), '/');
         $this->messages = new Messages($this);
+        $this->templates = new Templates($this);
+        $this->media = new Media($this);
+        $this->contacts = new Contacts($this);
+        $this->channels = new Channels($this);
+        $this->test = new Test($this);
     }
 
     /**
@@ -36,15 +51,61 @@ final class Client
      *
      * @param  array<string, mixed>|null  $body  Sent as JSON.
      * @param  array<string, string>  $headers
+     * @param  array<string, mixed>|null  $multipart  Sent as `multipart/form-data` instead of `$body`. Values are strings or `CURLFile`/`CURLStringFile`.
      * @return array<string, mixed>
      *
      * @throws AirboxException When the API refuses the request or cannot be reached.
      */
-    public function request(string $method, string $path, ?array $body = null, array $headers = []): array
+    public function request(string $method, string $path, ?array $body = null, array $headers = [], ?array $multipart = null): array
+    {
+        $raw = $this->exchange($method, $path, $body, $headers, $multipart, 'application/json', $status);
+        $data = $raw === '' ? [] : json_decode($raw, true);
+
+        if (! is_array($data)) {
+            throw new AirboxException('invalid_response', 'The API did not answer with JSON.', $status);
+        }
+
+        if ($status >= 400) {
+            $this->fail($data, $status);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Sends one request and returns the answer's bytes as they came. An error status is decoded as JSON, as `request` does.
+     *
+     * @param  array<string, string>  $headers
+     *
+     * @throws AirboxException When the API refuses the request or cannot be reached.
+     */
+    public function requestBytes(string $method, string $path, array $headers = []): string
+    {
+        $raw = $this->exchange($method, $path, null, $headers, null, '*/*', $status);
+
+        if ($status >= 400) {
+            $data = json_decode($raw, true);
+
+            if (! is_array($data)) {
+                throw new AirboxException('invalid_response', 'The API did not answer with JSON.', $status);
+            }
+
+            $this->fail($data, $status);
+        }
+
+        return $raw;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $body
+     * @param  array<string, string>  $headers
+     * @param  array<string, mixed>|null  $multipart
+     */
+    private function exchange(string $method, string $path, ?array $body, array $headers, ?array $multipart, string $accept, ?int &$status): string
     {
         $lines = [
             'Authorization: Bearer '.$this->apiKey,
-            'Accept: application/json',
+            'Accept: '.$accept,
             'User-Agent: airbox-php/'.self::VERSION,
         ];
 
@@ -59,7 +120,9 @@ final class Client
             CURLOPT_TIMEOUT => 30,
         ];
 
-        if ($body !== null) {
+        if ($multipart !== null) {
+            $options[CURLOPT_POSTFIELDS] = $multipart;
+        } elseif ($body !== null) {
             $lines[] = 'Content-Type: application/json';
             $options[CURLOPT_POSTFIELDS] = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         }
@@ -74,23 +137,24 @@ final class Client
         }
 
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        $data = $raw === '' ? [] : json_decode($raw, true);
 
-        if (! is_array($data)) {
-            throw new AirboxException('invalid_response', 'The API did not answer with JSON.', $status);
-        }
+        return $raw;
+    }
 
-        if ($status >= 400) {
-            $error = is_array($data['error'] ?? null) ? $data['error'] : [];
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AirboxException
+     */
+    private function fail(array $data, int $status): never
+    {
+        $error = is_array($data['error'] ?? null) ? $data['error'] : [];
 
-            throw new AirboxException(
-                (string) ($error['code'] ?? 'http_'.$status),
-                (string) ($error['message'] ?? 'The request failed.'),
-                $status,
-                isset($error['request_id']) ? (string) $error['request_id'] : null,
-            );
-        }
-
-        return $data;
+        throw new AirboxException(
+            (string) ($error['code'] ?? 'http_'.$status),
+            (string) ($error['message'] ?? 'The request failed.'),
+            $status,
+            isset($error['request_id']) ? (string) $error['request_id'] : null,
+        );
     }
 }
