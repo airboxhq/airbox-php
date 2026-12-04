@@ -2,7 +2,7 @@
 
 WhatsApp and Instagram messages through one REST API, from PHP.
 
-Version 0.2.0 covers the whole API: messages, templates, media, contacts, channels and the test endpoint.
+Version 0.3.0 covers the whole API: messages, templates, media, contacts, channels and the test endpoint.
 
 ## Install
 
@@ -76,9 +76,19 @@ file_put_contents('copy.jpg', $client->media->download($media['id']));
 ## Contacts
 
 ```php
+$page = $client->contacts->list(['phone' => '+77011234567']);
+print_r($page['data']);
+
+$contact = $client->contacts->get($page['data'][0]['id']);
+
+$conversation = $client->contacts->listMessages($contact['id'], ['limit' => 50]);
+print_r(array_column($conversation['data'], 'direction'));
+
 $client->contacts->grantConsent('+77011234567');
 $client->contacts->withdrawConsent('+77011234567');
 ```
+
+`list` and `listMessages` return a page, `['data' => [...], 'has_more' => bool]`, newest first for messages. Pass the `id` of the last item as `after` to get the next page, and `limit` (1 to 100) to size it. Params you leave out are not sent.
 
 Record consent only when the customer really gave it.
 

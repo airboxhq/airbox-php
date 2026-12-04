@@ -77,11 +77,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.2.0', Client::VERSION);
+        $this->assertSame('0.3.0', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.2.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.3.0', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
@@ -266,6 +266,59 @@ final class ClientTest extends TestCase
         $this->assertFalse($withdrawn['granted']);
         $this->assertSame('DELETE', $this->last()['method']);
         $this->assertSame('/api/v1/contacts/%2B77011234567/consent', $this->last()['path']);
+    }
+
+    public function test_contacts_list_sends_only_the_params_given_and_encodes_the_phone(): void
+    {
+        $page = $this->client->contacts->list(['phone' => '+77011234567', 'limit' => 50, 'after' => 'c0']);
+
+        $this->assertSame('c1', $page['data'][0]['id']);
+        $this->assertFalse($page['has_more']);
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/contacts', $this->last()['path']);
+        $this->assertSame('phone=%2B77011234567&limit=50&after=c0', $this->last()['query']);
+        $this->assertSame('', $this->last()['body']);
+        $this->assertArrayNotHasKey('content-type', $this->last()['headers']);
+
+        $this->client->contacts->list();
+        $this->assertSame('', $this->last()['query']);
+
+        $this->client->contacts->list(['limit' => 5, 'phone' => null]);
+        $this->assertSame('limit=5', $this->last()['query']);
+    }
+
+    public function test_contacts_get_returns_the_contact(): void
+    {
+        $contact = $this->client->contacts->get('c1');
+
+        $this->assertSame('Asel', $contact['name']);
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/contacts/c1', $this->last()['path']);
+    }
+
+    public function test_contacts_list_messages_pages_with_a_direction_on_each_message(): void
+    {
+        $page = $this->client->contacts->listMessages('c1', ['limit' => 50, 'after' => 'm0']);
+
+        $this->assertSame(['outbound', 'inbound'], array_column($page['data'], 'direction'));
+        $this->assertTrue($page['has_more']);
+        $this->assertSame('/api/v1/contacts/c1/messages', $this->last()['path']);
+        $this->assertSame('limit=50&after=m0', $this->last()['query']);
+
+        $this->client->contacts->listMessages('c1');
+        $this->assertSame('', $this->last()['query']);
+    }
+
+    public function test_contacts_get_error_is_an_exception(): void
+    {
+        try {
+            $this->client->contacts->get('missing');
+            $this->fail('Expected an exception.');
+        } catch (AirboxException $e) {
+            $this->assertSame('not_found', $e->errorCode);
+            $this->assertSame(404, $e->status);
+            $this->assertSame('req_nf', $e->requestId);
+        }
     }
 
     public function test_channels_list_returns_the_data_array(): void

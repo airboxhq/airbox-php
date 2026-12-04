@@ -11,7 +11,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://crm.fintelligence.kz/api/v1';
 
-    public const VERSION = '0.2.0';
+    public const VERSION = '0.3.0';
 
     public readonly Messages $messages;
 
