@@ -77,11 +77,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.3.0', Client::VERSION);
+        $this->assertSame('0.3.1', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.3.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.3.1', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
