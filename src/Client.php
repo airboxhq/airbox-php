@@ -11,7 +11,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.airbox.kz/v1';
 
-    public const VERSION = '0.3.2';
+    public const VERSION = '0.3.3';
 
     public readonly Messages $messages;
 
