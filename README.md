@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover every call, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.3.4 covers the whole API: messages, templates, media, contacts, channels and the test endpoint.
+Version 0.4.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification.
 
 ## Install
 
@@ -74,6 +74,53 @@ file_put_contents('copy.jpg', $client->media->download($media['id']));
 ```
 
 `upload` takes a path or a string of bytes. For bytes, pass `['filename' => 'order.jpg', 'content_type' => 'image/jpeg']` as the second argument. `download` returns the file's bytes.
+
+## Webhooks
+
+Airbox calls your webhook when a customer writes, a message changes status or a channel changes. Check each call
+before you trust it. `Airbox\Webhook::verify` needs no API key, only the signing secret of the webhook, which starts
+with `whsec_`. Set it as `AIRBOX_WEBHOOK_SECRET` or pass it as the third argument.
+
+```php
+<?php
+
+use Airbox\Events\MessageReceived;
+use Airbox\Webhook;
+use Airbox\WebhookVerificationException;
+
+try {
+    $event = Webhook::verify(file_get_contents('php://input'), getallheaders());
+} catch (WebhookVerificationException) {
+    http_response_code(400);
+
+    exit;
+}
+
+if ($event instanceof MessageReceived) {
+    echo $event->data['from'], ': ', $event->data['text']['body'];
+}
+
+http_response_code(200);
+```
+
+Pass the raw body exactly as it arrived. A body decoded and encoded again no longer matches the signature. `$headers`
+is an array of names to strings or to lists of strings, as `getallheaders()` or a PSR-7 request gives them, in any
+case. `$client->webhooks->verify(...)` takes the same arguments.
+
+A webhook that does not verify throws `WebhookVerificationException`, so answer 400. A missing or invalid secret
+throws `InvalidArgumentException`, because that is a mistake in your setup. A timestamp more than 300 seconds from
+your clock is refused. Pass `600` as the fourth argument to change it.
+
+The event has `type`, `timestamp`, `workspace` and `data`, with `data` as the API sends it. The classes in
+`Airbox\Events`:
+
+- `MessageReceived` for `message.received`, with the inbound message in `data`.
+- `MessageStatus` and `MessageRefused` for `message.status` and `message.refused`, with the message.
+- `ChannelUpdated` for `channel.updated`, with the channel.
+- `WebhookTest` for `webhook.test`, with `['message' => string]`.
+
+A type this version does not know comes back as a plain `Airbox\WebhookEvent`, with `data` untouched, so a new event
+never breaks your receiver. The [webhook docs](https://airboxhq.dev/docs/webhooks) list every event.
 
 ## Contacts
 

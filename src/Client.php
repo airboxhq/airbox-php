@@ -9,9 +9,9 @@ namespace Airbox;
  */
 final class Client
 {
-    public const DEFAULT_BASE_URL = 'https://api.airbox.kz/v1';
+    public const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
 
-    public const VERSION = '0.3.4';
+    public const VERSION = '0.4.0';
 
     public readonly Messages $messages;
 
@@ -24,6 +24,8 @@ final class Client
     public readonly Channels $channels;
 
     public readonly Test $test;
+
+    public readonly Webhooks $webhooks;
 
     private readonly string $baseUrl;
 
@@ -44,6 +46,7 @@ final class Client
         $this->contacts = new Contacts($this);
         $this->channels = new Channels($this);
         $this->test = new Test($this);
+        $this->webhooks = new Webhooks();
     }
 
     /**
