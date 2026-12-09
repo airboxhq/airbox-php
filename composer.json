@@ -11,9 +11,9 @@
         "api",
         "sdk"
     ],
-    "homepage": "https://airbox.kz/en/docs/sdks",
+    "homepage": "https://airboxhq.dev/docs/sdks",
     "support": {
-        "docs": "https://airbox.kz/en/docs",
+        "docs": "https://airboxhq.dev/docs",
         "source": "https://github.com/airboxhq/airbox-php"
     },
     "require": {
