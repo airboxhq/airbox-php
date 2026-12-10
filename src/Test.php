@@ -17,7 +17,9 @@ final class Test
     /**
      * An inbound message from a customer. The API answers `test_key_required` to a live key.
      *
-     * @param  array{from: string, text: array{body: string}, name?: string, type?: string, caption?: string}  $params
+     * With `type` `button_reply` or `list_reply` it answers the last buttons or list the test key sent that number.
+     *
+     * @param  array{from: string, text?: array{body: string}, name?: string, type?: string, caption?: string, location?: array{latitude: float, longitude: float, name?: string, address?: string}, button_reply?: array{id: string, title: string}, list_reply?: array{id: string, title: string, description?: string}}  $params
      * @return array<string, mixed>
      */
     public function inbound(array $params): array

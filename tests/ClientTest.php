@@ -77,11 +77,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.4.0', Client::VERSION);
+        $this->assertSame('0.5.0', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.4.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.5.0', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
@@ -151,6 +151,34 @@ final class ClientTest extends TestCase
         $body = json_decode($this->last()['body'], true);
         $this->assertSame('voice', $body['type']);
         $this->assertSame(['url' => 'https://x.test/v.ogg'], $body['voice']);
+    }
+
+    public function test_send_document_keeps_its_filename_and_caption(): void
+    {
+        $this->client->messages->sendDocument(['to' => '+7701', 'url' => 'https://x.test/1042.pdf', 'filename' => 'invoice-1042.pdf', 'caption' => 'Invoice']);
+
+        $this->assertSame(
+            ['to' => '+7701', 'channel' => 'auto', 'type' => 'document', 'document' => ['url' => 'https://x.test/1042.pdf', 'filename' => 'invoice-1042.pdf', 'caption' => 'Invoice']],
+            json_decode($this->last()['body'], true),
+        );
+    }
+
+    public function test_send_buttons_list_and_location_in_the_apis_order_without_nulls(): void
+    {
+        $buttons = [['id' => 'pickup-today', 'title' => 'Today'], ['id' => 'pickup-tomorrow', 'title' => 'Tomorrow']];
+        $this->client->messages->sendButtons(['to' => '+7701', 'options' => $buttons, 'body' => 'When?', 'header' => null], ['idempotency_key' => 'k2']);
+        $this->assertSame(['body' => 'When?', 'options' => $buttons], json_decode($this->last()['body'], true)['buttons']);
+        $this->assertSame('k2', $this->last()['headers']['idempotency-key']);
+
+        $sections = [['title' => 'Today', 'rows' => [['id' => 'today-18', 'title' => '18:00 to 20:00']]]];
+        $this->client->messages->sendList(['to' => '+7701', 'body' => 'When?', 'button' => 'Pick', 'sections' => $sections, 'channel' => 'whatsapp']);
+        $this->assertSame(
+            ['to' => '+7701', 'channel' => 'whatsapp', 'type' => 'list', 'list' => ['body' => 'When?', 'button' => 'Pick', 'sections' => $sections]],
+            json_decode($this->last()['body'], true),
+        );
+
+        $this->client->messages->sendLocation(['to' => '+7701', 'latitude' => 43.238949, 'longitude' => 76.889709, 'name' => 'Pickup point']);
+        $this->assertSame(['latitude' => 43.238949, 'longitude' => 76.889709, 'name' => 'Pickup point'], json_decode($this->last()['body'], true)['location']);
     }
 
     public function test_templates_list_returns_the_data_array(): void

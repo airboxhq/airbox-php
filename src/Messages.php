@@ -15,7 +15,7 @@ final class Messages
     }
 
     /**
-     * Sends a text, a template, an image or a voice message.
+     * Sends any message, the body as the API takes it.
      *
      * @param  array<string, mixed>  $params  The body of `POST /v1/messages` as the API names it: `to`, `channel`, `type` and its content, sent as given.
      * @param  array{idempotency_key?: string}  $options  The same key never sends twice.
@@ -92,6 +92,55 @@ final class Messages
     }
 
     /**
+     * A document, by `url` or by `mediaId`, with the `filename` the customer sees and an optional `caption`.
+     *
+     * @param  array{to: string, url?: string, mediaId?: string, media_id?: string, filename?: string, caption?: string, channel?: string}  $params
+     * @param  array{idempotency_key?: string}  $options
+     * @return array<string, mixed>
+     */
+    public function sendDocument(array $params, array $options = []): array
+    {
+        return $this->sendMedia('document', $params, $options, true);
+    }
+
+    /**
+     * A text with up to 3 reply buttons. A tap comes back in `message.received` as `button_reply`.
+     *
+     * @param  array{to: string, body: string, options: list<array{id: string, title: string}>, header?: string, footer?: string, channel?: string}  $params
+     * @param  array{idempotency_key?: string}  $options
+     * @return array<string, mixed>
+     */
+    public function sendButtons(array $params, array $options = []): array
+    {
+        return $this->sendContent('buttons', ['header', 'body', 'footer', 'options'], $params, $options);
+    }
+
+    /**
+     * A list that opens from its `button`, in `sections` of `rows`, up to 10 rows in all. A choice comes back as
+     * `list_reply`. WhatsApp only.
+     *
+     * @param  array{to: string, body: string, button: string, sections: list<array{title: string, rows: list<array{id: string, title: string, description?: string}>}>, header?: string, footer?: string, channel?: string}  $params
+     * @param  array{idempotency_key?: string}  $options
+     * @return array<string, mixed>
+     */
+    public function sendList(array $params, array $options = []): array
+    {
+        return $this->sendContent('list', ['header', 'body', 'footer', 'button', 'sections'], $params, $options);
+    }
+
+    /**
+     * A point on the map, with an optional `name` and `address`. WhatsApp only.
+     *
+     * @param  array{to: string, latitude: float, longitude: float, name?: string, address?: string, channel?: string}  $params
+     * @param  array{idempotency_key?: string}  $options
+     * @return array<string, mixed>
+     */
+    public function sendLocation(array $params, array $options = []): array
+    {
+        return $this->sendContent('location', ['latitude', 'longitude', 'name', 'address'], $params, $options);
+    }
+
+    /**
      * A message by its id, with its current status.
      *
      * @return array<string, mixed>
@@ -111,6 +160,7 @@ final class Messages
         $part = array_filter([
             'url' => $params['url'] ?? null,
             'media_id' => $params['mediaId'] ?? $params['media_id'] ?? null,
+            'filename' => $type === 'document' ? ($params['filename'] ?? null) : null,
             'caption' => $caption ? ($params['caption'] ?? null) : null,
         ], static fn (mixed $value): bool => $value !== null);
 
@@ -119,6 +169,24 @@ final class Messages
             'channel' => $params['channel'] ?? 'auto',
             'type' => $type,
             $type => $part,
+        ], $options);
+    }
+
+    /**
+     * @param  list<string>  $keys  The keys of the type's object, in the API's order.
+     * @param  array<string, mixed>  $params
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    private function sendContent(string $type, array $keys, array $params, array $options): array
+    {
+        $part = array_filter(array_intersect_key($params, array_flip($keys)), static fn (mixed $value): bool => $value !== null);
+
+        return $this->send([
+            'to' => $params['to'],
+            'channel' => $params['channel'] ?? 'auto',
+            'type' => $type,
+            $type => array_merge(array_intersect_key(array_flip($keys), $part), $part),
         ], $options);
     }
 }

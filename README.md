@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover every call, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.4.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification.
+Version 0.5.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification.
 
 ## Install
 
@@ -41,11 +41,26 @@ echo $client->messages->get($message['id'])['status'];
 
 `sendText` answers on the channel the customer last wrote on. Pass `'channel' => 'whatsapp'` to choose one.
 
-The same goes for `sendImage`, `sendVideo`, `sendAudio` and `sendVoice`. Give each a `url` or a `mediaId`. Images and videos take a `caption` too.
+The same goes for `sendImage`, `sendVideo`, `sendAudio`, `sendVoice` and `sendDocument`. Give each a `url` or a `mediaId`. Images, videos and documents take a `caption` too, and a document a `filename`.
 
 ```php
 $client->messages->sendImage(['to' => '+77011234567', 'url' => 'https://example.com/order.jpg', 'caption' => 'Your order']);
 ```
+
+`sendButtons`, `sendList` and `sendLocation` send reply buttons, a list to choose from and a point on the map. Lists and locations go on WhatsApp only.
+
+```php
+$client->messages->sendButtons([
+    'to' => '+77011234567',
+    'body' => 'Your order is ready. When will you pick it up?',
+    'options' => [
+        ['id' => 'pickup-today', 'title' => 'Today'],
+        ['id' => 'pickup-tomorrow', 'title' => 'Tomorrow'],
+    ],
+]);
+```
+
+A tap comes back in `message.received` as `button_reply`, with your `id` and the message it answers in `reply_to`. A choice in a list comes back as `list_reply`.
 
 `send` takes the whole body of `POST /messages` as you write it.
 
@@ -159,7 +174,7 @@ $client->test->inbound([
 ]);
 ```
 
-Only a test key may call it. A live key gets the `test_key_required` error.
+Only a test key may call it. A live key gets the `test_key_required` error. With `'type' => 'button_reply'` and `'button_reply' => ['id' => ..., 'title' => ...]` it taps the last buttons the test key sent that number, and `list_reply` and `location` work the same way.
 
 ## Errors
 

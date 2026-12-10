@@ -11,7 +11,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
 
-    public const VERSION = '0.4.0';
+    public const VERSION = '0.5.0';
 
     public readonly Messages $messages;
 

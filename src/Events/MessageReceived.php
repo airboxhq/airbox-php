@@ -7,7 +7,10 @@ namespace Airbox\Events;
 use Airbox\WebhookEvent;
 
 /**
- * A customer wrote to you. `data` is the inbound message, as `Test::inbound` answers it.
+ * A customer wrote to you. `data` is the inbound message, as `Test::inbound` answers it. Its `type` names the key that
+ * holds what they sent: `text`, a file under `voice`, `audio`, `image`, `video` or `document`, a `location`, a tap on a
+ * button as `button_reply` or a choice in a list as `list_reply`, each of the last two with the `reply_to` it answers.
+ * A document, a location, a tap and a choice keep a label or title in `text.body` too.
  */
 final class MessageReceived extends WebhookEvent
 {
