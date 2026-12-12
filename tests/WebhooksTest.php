@@ -60,7 +60,7 @@ final class WebhooksTest extends TestCase
      */
     private static function event(string $type, array $data): array
     {
-        return ['type' => $type, 'timestamp' => '2026-10-09T09:30:00+00:00', 'workspace' => self::WORKSPACE, 'data' => $data];
+        return ['type' => $type, 'mode' => 'live', 'timestamp' => '2026-10-09T09:30:00+00:00', 'workspace' => self::WORKSPACE, 'data' => $data];
     }
 
     /**
@@ -86,6 +86,7 @@ final class WebhooksTest extends TestCase
 
         $this->assertInstanceOf(WebhookTest::class, $event);
         $this->assertSame('webhook.test', $event->type);
+        $this->assertNull($event->mode);
         $this->assertSame('Checking the webhook address. If this event arrived, everything is set up.', $event->data['message']);
         $this->assertSame(['id' => '0199c5e2-0d4b-7e21-a3f6-8c2b1e7d9a40', 'name' => 'Smile Clinic'], $event->workspace);
         $this->assertRefused(self::VECTOR_BODY, $headers);
@@ -117,6 +118,7 @@ final class WebhooksTest extends TestCase
 
         $this->assertInstanceOf($class, $event);
         $this->assertSame($type, $event->type);
+        $this->assertSame('live', $event->mode);
         $this->assertSame($data, $event->data);
         $this->assertSame(self::WORKSPACE, $event->workspace);
         $this->assertSame('2026-10-09T09:30:00+00:00', $event->timestamp);

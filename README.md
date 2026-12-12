@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover the API, [this SDK's page](https://airboxhq.dev/docs/sdks/php) shows every call in it with its endpoint, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.5.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification.
+Version 0.6.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live.
 
 ## Install
 
@@ -126,7 +126,9 @@ A webhook that does not verify throws `WebhookVerificationException`, so answer 
 throws `InvalidArgumentException`, because that is a mistake in your setup. A timestamp more than 300 seconds from
 your clock is refused. Pass `600` as the fourth argument to change it.
 
-The event has `type`, `timestamp`, `workspace` and `data`, with `data` as the API sends it. The classes in
+The event has `type`, `mode`, `timestamp`, `workspace` and `data`, with `data` as the API sends it. `mode` is `test`
+for the simulator and the test event, `live` for real channels, so one address can hear both. It is `null` on events
+sent before 12 December 2026. The classes in
 `Airbox\Events`:
 
 - `MessageReceived` for `message.received`, with the inbound message in `data`.
