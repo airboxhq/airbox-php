@@ -139,6 +139,14 @@ sent before 12 December 2026. The classes in
 A type this version does not know comes back as a plain `Airbox\WebhookEvent`, with `data` untouched, so a new event
 never breaks your receiver. The [webhook docs](https://airboxhq.dev/docs/webhooks) list every event.
 
+To try a receiver on your computer, the [Airbox CLI](https://github.com/airboxhq/cli) forwards your workspace's test
+events to it, signed as Airbox signs them. It takes a test key from `AIRBOX_API_KEY` and saves the listen secret as
+`AIRBOX_WEBHOOK_SECRET` in `.env`:
+
+```bash
+npx -y @airboxhq/cli webhooks listen --forward-to http://localhost:8000/airbox/webhook
+```
+
 ## Contacts
 
 ```php
