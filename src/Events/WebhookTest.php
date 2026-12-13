@@ -18,8 +18,8 @@ final class WebhookTest extends WebhookEvent
      * @param  array{message: string}  $data
      * @param  'test'|'live'|null  $mode
      */
-    public function __construct(string $type, string $timestamp, array $workspace, array $data, ?string $mode = null)
+    public function __construct(string $type, string $timestamp, array $workspace, array $data, ?string $mode = null, string $id = '')
     {
-        parent::__construct($type, $timestamp, $workspace, $data, $mode);
+        parent::__construct($type, $timestamp, $workspace, $data, $mode, $id);
     }
 }

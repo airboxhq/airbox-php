@@ -86,6 +86,7 @@ final class WebhooksTest extends TestCase
 
         $this->assertInstanceOf(WebhookTest::class, $event);
         $this->assertSame('webhook.test', $event->type);
+        $this->assertSame('msg_test_1', $event->id);
         $this->assertNull($event->mode);
         $this->assertSame('Checking the webhook address. If this event arrived, everything is set up.', $event->data['message']);
         $this->assertSame(['id' => '0199c5e2-0d4b-7e21-a3f6-8c2b1e7d9a40', 'name' => 'Smile Clinic'], $event->workspace);
@@ -118,6 +119,7 @@ final class WebhooksTest extends TestCase
 
         $this->assertInstanceOf($class, $event);
         $this->assertSame($type, $event->type);
+        $this->assertSame($headers['webhook-id'], $event->id);
         $this->assertSame('live', $event->mode);
         $this->assertSame($data, $event->data);
         $this->assertSame(self::WORKSPACE, $event->workspace);

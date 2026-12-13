@@ -83,6 +83,7 @@ final class Webhook
             is_array($event['workspace'] ?? null) ? $event['workspace'] : [],
             is_array($event['data'] ?? null) ? $event['data'] : [],
             is_string($event['mode'] ?? null) ? $event['mode'] : null,
+            $id,
         );
     }
 
