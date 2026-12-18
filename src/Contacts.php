@@ -6,6 +6,7 @@ namespace Airbox;
 
 /**
  * Contacts: look customers up, read a conversation, and record that a customer agreed to be written to or took it back.
+ * A contact's `phone` is `null` for a customer known only by a WhatsApp `user_id` or an Instagram address.
  */
 final class Contacts
 {

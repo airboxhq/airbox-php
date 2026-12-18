@@ -77,11 +77,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.7.0', Client::VERSION);
+        $this->assertSame('0.8.0', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.7.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.8.0', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
@@ -120,6 +120,16 @@ final class ClientTest extends TestCase
             json_decode($this->last()['body'], true),
         );
         $this->assertSame('k1', $this->last()['headers']['idempotency-key']);
+    }
+
+    public function test_send_text_takes_a_whatsapp_user_id_as_it_is(): void
+    {
+        $this->client->messages->sendText(['to' => 'KZ.13491208655302741918', 'body' => 'Hi']);
+
+        $this->assertSame(
+            ['to' => 'KZ.13491208655302741918', 'channel' => 'auto', 'type' => 'text', 'text' => ['body' => 'Hi']],
+            json_decode($this->last()['body'], true),
+        );
     }
 
     public function test_send_image_by_url_with_caption(): void
@@ -364,6 +374,16 @@ final class ClientTest extends TestCase
         $this->assertSame('/api/v1/test/inbound', $this->last()['path']);
         $this->assertSame(
             ['from' => '+77011234567', 'text' => ['body' => 'Hello'], 'name' => 'Asel'],
+            json_decode($this->last()['body'], true),
+        );
+    }
+
+    public function test_test_inbound_takes_a_user_id_in_from(): void
+    {
+        $this->client->test->inbound(['from' => 'KZ.ENT.13491208655302741918', 'text' => ['body' => 'Hello']]);
+
+        $this->assertSame(
+            ['from' => 'KZ.ENT.13491208655302741918', 'text' => ['body' => 'Hello']],
             json_decode($this->last()['body'], true),
         );
     }

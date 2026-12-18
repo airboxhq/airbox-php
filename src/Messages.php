@@ -27,7 +27,8 @@ final class Messages
     }
 
     /**
-     * A text message. `channel` `auto` answers on the channel the customer last wrote on.
+     * A text message. `channel` `auto` answers on the channel the customer last wrote on. `to` is an E.164 number, the
+     * `user_id` of a WhatsApp customer who shared no number (such as `KZ.13491208655302741918`) or an Instagram address.
      *
      * @param  array{to: string, body: string, channel?: string}  $params
      * @param  array{idempotency_key?: string}  $options

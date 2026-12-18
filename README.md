@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover the API, [this SDK's page](https://airboxhq.dev/docs/sdks/php) shows every call in it with its endpoint, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.7.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live and carrying its id.
+Version 0.8.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live and carrying its id. A WhatsApp customer who shares no phone number is reached by their `user_id`.
 
 ## Install
 
@@ -118,6 +118,17 @@ if ($event instanceof MessageReceived) {
 http_response_code(200);
 ```
 
+A WhatsApp customer who shared no phone number arrives with `from` set to `null` and a `user_id`, such as `KZ.13491208655302741918`, and maybe a `username`. Answer them with the `user_id` in `to`:
+
+```php
+if ($event instanceof MessageReceived) {
+    $to = $event->data['from'] ?? $event->data['user_id'];
+    $client->messages->sendText(['to' => $to, 'body' => 'Thanks, we got it']);
+}
+```
+
+Messages, contacts, calls and call permissions carry `user_id` and `username` the same way, and a contact's or call's `phone` can be `null`.
+
 Pass the raw body exactly as it arrived. A body decoded and encoded again no longer matches the signature. `$headers`
 is an array of names to strings or to lists of strings, as `getallheaders()` or a PSR-7 request gives them, in any
 case. `$client->webhooks->verify(...)` takes the same arguments.
@@ -185,6 +196,8 @@ $client->test->inbound([
 ]);
 ```
 
+`from` takes a WhatsApp `user_id` too, to make up a customer with no number.
+
 Only a test key may call it. A live key gets the `test_key_required` error. With `'type' => 'button_reply'` and `'button_reply' => ['id' => ..., 'title' => ...]` it taps the last buttons the test key sent that number, and `list_reply` and `location` work the same way.
 
 ## Errors
@@ -199,7 +212,7 @@ try {
 }
 ```
 
-`$e->status` is the HTTP status. A request that never reached the API throws with the code `network_error`.
+`$e->status` is the HTTP status. A request that never reached the API throws with the code `network_error`. A message that can only go to a phone number, such as an authentication template for a customer with none, gets `phone_required`, and a `user_id` the workspace has never seen gets `recipient_unknown`.
 
 ## Tests
 
