@@ -77,11 +77,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.8.0', Client::VERSION);
+        $this->assertSame('0.9.0', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.8.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.9.0', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
@@ -384,6 +384,27 @@ final class ClientTest extends TestCase
 
         $this->assertSame(
             ['from' => 'KZ.ENT.13491208655302741918', 'text' => ['body' => 'Hello']],
+            json_decode($this->last()['body'], true),
+        );
+    }
+
+    public function test_test_inbound_writes_a_reaction_an_edit_and_a_story_reply(): void
+    {
+        $this->client->test->inbound(['from' => '+7701', 'type' => 'reaction', 'reaction' => ['messageId' => 'm1', 'emoji' => 'x', 'action' => 'added']]);
+        $this->assertSame(
+            ['from' => '+7701', 'type' => 'reaction', 'reaction' => ['message_id' => 'm1', 'emoji' => 'x', 'action' => 'added']],
+            json_decode($this->last()['body'], true),
+        );
+
+        $this->client->test->inbound(['from' => '+7701', 'type' => 'edit', 'edit' => ['message_id' => 'm1', 'text' => 'New']]);
+        $this->assertSame(
+            ['from' => '+7701', 'type' => 'edit', 'edit' => ['message_id' => 'm1', 'text' => 'New']],
+            json_decode($this->last()['body'], true),
+        );
+
+        $this->client->test->inbound(['from' => '+7701', 'text' => ['body' => 'Hi'], 'reply_to' => ['type' => 'story', 'id' => 's1']]);
+        $this->assertSame(
+            ['from' => '+7701', 'text' => ['body' => 'Hi'], 'reply_to' => ['type' => 'story', 'id' => 's1']],
             json_decode($this->last()['body'], true),
         );
     }

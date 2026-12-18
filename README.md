@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover the API, [this SDK's page](https://airboxhq.dev/docs/sdks/php) shows every call in it with its endpoint, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.8.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live and carrying its id. A WhatsApp customer who shares no phone number is reached by their `user_id`.
+Version 0.9.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live and carrying its id. A WhatsApp customer who shares no phone number is reached by their `user_id`, and a reaction, an edit and a reply to a story each come as their own event or field.
 
 ## Install
 
@@ -144,6 +144,8 @@ the test event, `live` for real channels, so one address can hear both. It is `n
 `Airbox\Events`:
 
 - `MessageReceived` for `message.received`, with the inbound message in `data`.
+- `MessageReaction` for `message.reaction`, with the reaction in `data`.
+- `MessageEdited` for `message.edited`, with the edit in `data`.
 - `MessageStatus` and `MessageRefused` for `message.status` and `message.refused`, with the message.
 - `ChannelUpdated` for `channel.updated`, with the channel.
 - `WebhookTest` for `webhook.test`, with `['message' => string]`.
@@ -198,7 +200,9 @@ $client->test->inbound([
 
 `from` takes a WhatsApp `user_id` too, to make up a customer with no number.
 
-Only a test key may call it. A live key gets the `test_key_required` error. With `'type' => 'button_reply'` and `'button_reply' => ['id' => ..., 'title' => ...]` it taps the last buttons the test key sent that number, and `list_reply` and `location` work the same way.
+Only a test key may call it. A live key gets the `test_key_required` error. With `'type' => 'button_reply'` and `'button_reply' => ['id' => ..., 'title' => ...]` it taps the last buttons the test key sent that number, and `list_reply` and `location` work the same way. `'type' => 'reaction'` with `'reaction' => ['message_id' => ..., 'emoji' => ..., 'action' => 'added']` answers a reaction, `'type' => 'edit'` with `'edit' => ['message_id' => ..., 'text' => ...]` an edit, and `'reply_to' => ['type' => 'story', 'id' => ..., 'url' => ...]` on a text makes it a story reply.
+
+A message from Instagram can answer a story, so `reply_to` in a `MessageReceived` event is `['type' => 'story', 'id' => ..., 'url' => ...]` or `null`, and `edited_at` is when the customer last edited it, `null` when they never did.
 
 ## Errors
 

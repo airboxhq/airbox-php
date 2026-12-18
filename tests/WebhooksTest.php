@@ -6,6 +6,8 @@ namespace Airbox\Tests;
 
 use Airbox\Client;
 use Airbox\Events\ChannelUpdated;
+use Airbox\Events\MessageEdited;
+use Airbox\Events\MessageReaction;
 use Airbox\Events\MessageReceived;
 use Airbox\Events\MessageRefused;
 use Airbox\Events\MessageStatus;
@@ -100,6 +102,8 @@ final class WebhooksTest extends TestCase
     {
         return [
             'received' => ['message.received', MessageReceived::class, ['id' => 'm1', 'from' => '+7701', 'text' => ['body' => 'Hi']]],
+            'reaction' => ['message.reaction', MessageReaction::class, ['message_id' => 'm1', 'contact_id' => 'c1', 'from' => '+7701', 'user_id' => null, 'username' => null, 'channel' => 'whatsapp', 'emoji' => 'x', 'action' => 'added', 'reacted_at' => 't']],
+            'edited' => ['message.edited', MessageEdited::class, ['id' => 'm1', 'contact_id' => 'c1', 'from' => '+7701', 'user_id' => null, 'username' => null, 'channel' => 'instagram', 'text' => 'New', 'edit_count' => 1, 'edited_at' => 't']],
             'status' => ['message.status', MessageStatus::class, ['id' => 'm2', 'status' => 'delivered', 'channel' => 'whatsapp']],
             'refused' => ['message.refused', MessageRefused::class, ['id' => 'm3', 'status' => 'refused', 'channel' => 'whatsapp']],
             'channel' => ['channel.updated', ChannelUpdated::class, ['channel' => 'whatsapp', 'status' => 'connected']],
@@ -124,6 +128,16 @@ final class WebhooksTest extends TestCase
         $this->assertSame($data, $event->data);
         $this->assertSame(self::WORKSPACE, $event->workspace);
         $this->assertSame('2026-10-09T09:30:00+00:00', $event->timestamp);
+    }
+
+    public function test_a_story_reply_and_an_edited_message_keep_reply_to_and_edited_at_as_sent(): void
+    {
+        $data = ['id' => 'm1', 'reply_to' => ['type' => 'story', 'id' => 's1', 'url' => null], 'edited_at' => '2026-10-09T09:31:00+00:00'];
+        [$body, $headers] = self::signed(self::event('message.received', $data));
+        $event = Webhook::verify($body, $headers, self::SECRET);
+
+        $this->assertSame(['type' => 'story', 'id' => 's1', 'url' => null], $event->data['reply_to']);
+        $this->assertSame('2026-10-09T09:31:00+00:00', $event->data['edited_at']);
     }
 
     public function test_an_unknown_type_gives_the_generic_event(): void

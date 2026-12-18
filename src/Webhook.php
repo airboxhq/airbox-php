@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Airbox;
 
 use Airbox\Events\ChannelUpdated;
+use Airbox\Events\MessageEdited;
+use Airbox\Events\MessageReaction;
 use Airbox\Events\MessageReceived;
 use Airbox\Events\MessageRefused;
 use Airbox\Events\MessageStatus;
@@ -70,6 +72,8 @@ final class Webhook
 
         $class = match ($event['type']) {
             MessageReceived::TYPE => MessageReceived::class,
+            MessageReaction::TYPE => MessageReaction::class,
+            MessageEdited::TYPE => MessageEdited::class,
             MessageStatus::TYPE => MessageStatus::class,
             MessageRefused::TYPE => MessageRefused::class,
             ChannelUpdated::TYPE => ChannelUpdated::class,
