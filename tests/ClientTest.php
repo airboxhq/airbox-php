@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Airbox\Tests;
 
+use Airbox\AirboxAccount;
 use Airbox\AirboxException;
 use Airbox\Client;
 use PHPUnit\Framework\TestCase;
@@ -77,11 +78,11 @@ final class ClientTest extends TestCase
 
     public function test_version_and_user_agent(): void
     {
-        $this->assertSame('0.9.0', Client::VERSION);
+        $this->assertSame('0.10.0', Client::VERSION);
 
         $this->client->channels->list();
 
-        $this->assertSame('airbox-php/0.9.0', $this->last()['headers']['user-agent']);
+        $this->assertSame('airbox-php/0.10.0', $this->last()['headers']['user-agent']);
         $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
     }
 
@@ -427,5 +428,177 @@ final class ClientTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         new Client('');
+    }
+
+    public function test_connect_link_create_sends_the_body_as_given_and_the_idempotency_key(): void
+    {
+        $params = ['language' => 'en', 'phone' => ['display_name' => 'Takhet', 'category' => 'RETAIL', 'description' => 'Shop'], 'business' => ['id' => '123', 'country' => 'KZ']];
+        $link = $this->client->connectLink->create($params, ['idempotency_key' => 'client-1042']);
+
+        $this->assertSame('POST', $this->last()['method']);
+        $this->assertSame('/api/v1/connect_link', $this->last()['path']);
+        $this->assertSame($params, json_decode($this->last()['body'], true));
+        $this->assertSame('client-1042', $this->last()['headers']['idempotency-key']);
+        $this->assertSame('Bearer key_test', $this->last()['headers']['authorization']);
+        $this->assertSame('https://airboxhq.dev/connect/abc', $link['url']);
+        $this->assertSame('2026-12-26T10:00:00Z', $link['expires_at']);
+        $this->assertSame(['whatsapp'], $link['connected_channels']);
+    }
+
+    public function test_connect_link_create_without_params_sends_an_empty_object_and_no_idempotency_key(): void
+    {
+        $this->client->connectLink->create();
+
+        $this->assertSame('{}', $this->last()['body']);
+        $this->assertArrayNotHasKey('idempotency-key', $this->last()['headers']);
+    }
+
+    public function test_connect_link_get_and_revoke(): void
+    {
+        $link = $this->client->connectLink->get();
+
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/connect_link', $this->last()['path']);
+        $this->assertSame('2026-12-19T10:00:00Z', $link['created_at']);
+
+        $this->assertNull($this->client->connectLink->revoke());
+        $this->assertSame('DELETE', $this->last()['method']);
+        $this->assertSame('/api/v1/connect_link', $this->last()['path']);
+    }
+
+    public function test_workspace_get_reads_the_current_workspace(): void
+    {
+        $workspace = $this->client->workspace->get();
+
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/workspace', $this->last()['path']);
+        $this->assertSame(['id' => 'ws_1', 'name' => 'Takhet'], $workspace['workspace']);
+        $this->assertNull($workspace['claim_by']);
+        $this->assertFalse($workspace['live']);
+        $this->assertSame('claim', $workspace['to_go_live'][0]['step']);
+    }
+
+    public function test_the_workspace_client_refuses_an_account_key(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Use Airbox\AirboxAccount for an account key');
+
+        new Client('abx_acct_secret');
+    }
+
+    public function test_a_workspace_key_required_error_carries_its_code(): void
+    {
+        $client = new Client('key_wrong', 'http://127.0.0.1:'.self::$port.'/api/v1');
+
+        try {
+            $client->workspace->get();
+            $this->fail('Expected an exception.');
+        } catch (AirboxException $e) {
+            $this->assertSame('workspace_key_required', $e->errorCode);
+            $this->assertSame(403, $e->status);
+        }
+    }
+
+    private function account(): AirboxAccount
+    {
+        return new AirboxAccount('abx_acct_secret', 'http://127.0.0.1:'.self::$port.'/api/v1');
+    }
+
+    public function test_account_get(): void
+    {
+        $account = $this->account()->get();
+
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/account', $this->last()['path']);
+        $this->assertSame('Bearer abx_acct_secret', $this->last()['headers']['authorization']);
+        $this->assertSame('airbox-php/0.10.0', $this->last()['headers']['user-agent']);
+        $this->assertSame(2, $account['workspaces']);
+        $this->assertNull($account['webhook']['url']);
+    }
+
+    public function test_account_workspaces_list_returns_the_data_array(): void
+    {
+        $workspaces = $this->account()->workspaces->list();
+
+        $this->assertSame('/api/v1/account/workspaces', $this->last()['path']);
+        $this->assertSame('ws_1', $workspaces[0]['id']);
+        $this->assertFalse($workspaces[0]['live']);
+    }
+
+    public function test_account_workspaces_get_returns_the_channels(): void
+    {
+        $workspace = $this->account()->workspaces->get('ws_1');
+
+        $this->assertSame('/api/v1/account/workspaces/ws_1', $this->last()['path']);
+        $this->assertSame('whatsapp', $workspace['channels'][0]['channel']);
+    }
+
+    public function test_account_workspaces_create_returns_the_keys_once(): void
+    {
+        $workspace = $this->account()->workspaces->create('Client', ['idempotency_key' => 'client-1']);
+
+        $this->assertSame('POST', $this->last()['method']);
+        $this->assertSame('/api/v1/account/workspaces', $this->last()['path']);
+        $this->assertSame(['name' => 'Client'], json_decode($this->last()['body'], true));
+        $this->assertSame('client-1', $this->last()['headers']['idempotency-key']);
+        $this->assertSame('abx_live_secret', $workspace['keys']['live']['key']);
+        $this->assertSame('test', $workspace['keys']['test']['mode']);
+    }
+
+    public function test_account_workspaces_create_replay_has_no_keys(): void
+    {
+        $workspace = $this->account()->workspaces->create('Client', ['idempotency_key' => 'client-replay']);
+
+        $this->assertSame('ws_2', $workspace['id']);
+        $this->assertArrayNotHasKey('keys', $workspace);
+    }
+
+    public function test_account_connect_link_create_get_and_revoke(): void
+    {
+        $account = $this->account();
+        $link = $account->connectLink->create('ws_1', ['language' => 'ru'], ['idempotency_key' => 'k1']);
+
+        $this->assertSame('POST', $this->last()['method']);
+        $this->assertSame('/api/v1/account/workspaces/ws_1/connect_link', $this->last()['path']);
+        $this->assertSame(['language' => 'ru'], json_decode($this->last()['body'], true));
+        $this->assertSame('k1', $this->last()['headers']['idempotency-key']);
+        $this->assertSame('https://airboxhq.dev/connect/abc', $link['url']);
+
+        $account->connectLink->get('ws_1');
+        $this->assertSame('GET', $this->last()['method']);
+        $this->assertSame('/api/v1/account/workspaces/ws_1/connect_link', $this->last()['path']);
+
+        $this->assertNull($account->connectLink->revoke('ws_1'));
+        $this->assertSame('DELETE', $this->last()['method']);
+        $this->assertSame('/api/v1/account/workspaces/ws_1/connect_link', $this->last()['path']);
+    }
+
+    public function test_an_account_key_required_error_carries_its_code(): void
+    {
+        try {
+            $this->account()->workspaces->get('forbidden');
+            $this->fail('Expected an exception.');
+        } catch (AirboxException $e) {
+            $this->assertSame('account_key_required', $e->errorCode);
+            $this->assertSame(403, $e->status);
+            $this->assertSame('req_403a', $e->requestId);
+        }
+    }
+
+    public function test_the_account_client_refuses_workspace_keys_and_an_empty_key(): void
+    {
+        foreach (['abx_live_x', 'abx_test_x'] as $key) {
+            try {
+                new AirboxAccount($key);
+                $this->fail('Expected an exception.');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('Use Airbox\Client for a workspace key', $e->getMessage());
+            }
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('An account key is required.');
+
+        new AirboxAccount('');
     }
 }

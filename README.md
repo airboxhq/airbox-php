@@ -4,7 +4,7 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from PH
 
 The [docs](https://airboxhq.dev/docs) cover the API, [this SDK's page](https://airboxhq.dev/docs/sdks/php) shows every call in it with its endpoint, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
-Version 0.9.0 covers the whole API: messages, templates, media, contacts, channels, the test endpoint and webhook verification, with each event saying test or live and carrying its id. A WhatsApp customer who shares no phone number is reached by their `user_id`, and a reaction, an edit and a reply to a story each come as their own event or field.
+Version 0.10.0 covers the whole API: messages, templates, media, contacts, channels, connect links, the workspace, the account key, the test endpoint and webhook verification, with each event saying test or live and carrying its id. A WhatsApp customer who shares no phone number is reached by their `user_id`, and a reaction, an edit and a reply to a story each come as their own event or field.
 
 ## Install
 
@@ -187,6 +187,69 @@ foreach ($client->channels->list() as $channel) {
     echo $channel['channel'], ': ', $channel['status'], PHP_EOL;
 }
 ```
+
+## Workspace
+
+```php
+$workspace = $client->workspace->get();
+echo $workspace['workspace']['name'], ' live: ', var_export($workspace['live'], true), PHP_EOL;
+
+foreach ($workspace['to_go_live'] as $step) {
+    echo $step['step'], ' by ', $step['by'], ': ', $step['done'] ? 'done' : 'open', PHP_EOL;
+}
+```
+
+`get` answers `workspace` (`id` and `name`), `claim_by`, `live` and `to_go_live`, the steps left to go live.
+
+## Connect link
+
+One page where your client connects its WhatsApp number and Instagram account, and signs in at Meta, never at Airbox.
+
+```php
+$link = $client->connectLink->create([
+    'language' => 'en',
+    'phone' => ['display_name' => 'Takhet', 'category' => 'RETAIL', 'description' => 'Home goods'],
+], ['idempotency_key' => 'client-1042']);
+
+echo $link['url'], ' until ', $link['expires_at'], PHP_EOL;
+
+$link = $client->connectLink->get();
+print_r($link['connected_channels']);
+
+$client->connectLink->revoke();
+```
+
+`create` takes the body of `POST /v1/connect_link` in the API's own keys and replaces the open link. It needs a live key, a test key gets the `live_key_required` error. The link works for 7 days, once for each channel, and `channel.updated` tells you when a channel connects. `phone` takes `display_name`, `category` and `description` together. The same `idempotency_key` with the same body within 24 hours returns the first link. `revoke` answers with nothing.
+
+## Account key
+
+An account key (`abx_acct_`) works on the account's workspaces instead of on one workspace. Use `AirboxAccount` for it. `Client` refuses an account key, and `AirboxAccount` refuses a workspace key.
+
+```php
+$account = new Airbox\AirboxAccount(getenv('AIRBOX_ACCOUNT_KEY'));
+
+$info = $account->get();
+echo $info['name'], ': ', $info['workspaces'], ' workspaces', PHP_EOL;
+
+$workspace = $account->workspaces->create('Takhet', ['idempotency_key' => 'client-1042']);
+$liveKey = $workspace['keys']['live']['key'];
+$testKey = $workspace['keys']['test']['key'];
+
+foreach ($account->workspaces->list() as $item) {
+    echo $item['id'], ' ', $item['name'], PHP_EOL;
+}
+
+$detail = $account->workspaces->get($workspace['id']);
+print_r(array_column($detail['channels'], 'status'));
+
+$link = $account->connectLink->create($workspace['id'], ['language' => 'en']);
+$account->connectLink->get($workspace['id']);
+$account->connectLink->revoke($workspace['id']);
+```
+
+`workspaces->create` answers with `keys`, a `live` and a `test` key, and only once. The keys are absent from an idempotent replay of the same call, so save them from the first answer. `list` returns the workspaces, each with `id`, `name`, `live` and `to_go_live`, and `get` adds its `channels`. The connect link calls take the workspace id first and are otherwise the ones above. Set `AIRBOX_BASE_URL` or pass a second argument to use another API address.
+
+A call made with the wrong kind of key gets a 403 with the code `account_key_required` or `workspace_key_required`, readable as `$e->errorCode`.
 
 ## Test
 

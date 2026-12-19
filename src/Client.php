@@ -11,7 +11,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
 
-    public const VERSION = '0.9.0';
+    public const VERSION = '0.10.0';
 
     public readonly Messages $messages;
 
@@ -27,16 +27,25 @@ final class Client
 
     public readonly Webhooks $webhooks;
 
+    public readonly ConnectLink $connectLink;
+
+    public readonly Workspace $workspace;
+
     private readonly string $baseUrl;
 
     /**
      * @param  string  $apiKey  A test key sends to the simulator, a live key to your connected channels.
      * @param  string|null  $baseUrl  Defaults to `AIRBOX_BASE_URL` from the environment, then to the production API.
+     * @param  bool  $accountKey  Internal. Lets `AirboxAccount` reuse this transport with its `abx_acct_` key.
      */
-    public function __construct(private readonly string $apiKey, ?string $baseUrl = null)
+    public function __construct(private readonly string $apiKey, ?string $baseUrl = null, bool $accountKey = false)
     {
         if ($apiKey === '') {
             throw new \InvalidArgumentException('An API key is required.');
+        }
+
+        if (! $accountKey && str_starts_with($apiKey, 'abx_acct_')) {
+            throw new \InvalidArgumentException('This is an account key (abx_acct_). Use Airbox\\AirboxAccount for an account key, and Client for a workspace key.');
         }
 
         $this->baseUrl = rtrim($baseUrl ?? (getenv('AIRBOX_BASE_URL') ?: self::DEFAULT_BASE_URL), '/');
@@ -47,6 +56,8 @@ final class Client
         $this->channels = new Channels($this);
         $this->test = new Test($this);
         $this->webhooks = new Webhooks();
+        $this->connectLink = new ConnectLink($this);
+        $this->workspace = new Workspace($this);
     }
 
     /**
@@ -127,7 +138,7 @@ final class Client
             $options[CURLOPT_POSTFIELDS] = $multipart;
         } elseif ($body !== null) {
             $lines[] = 'Content-Type: application/json';
-            $options[CURLOPT_POSTFIELDS] = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $options[CURLOPT_POSTFIELDS] = json_encode($body === [] ? new \stdClass() : $body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         }
 
         $options[CURLOPT_HTTPHEADER] = $lines;

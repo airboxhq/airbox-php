@@ -39,6 +39,11 @@ function reply(int $status, mixed $body, string $type = 'application/json'): nev
 }
 
 $prefix = '/api/v1';
+$headers = array_change_key_case(getallheaders(), CASE_LOWER);
+$replay = ($headers['idempotency-key'] ?? '') === 'client-replay';
+$step = ['step' => 'claim', 'by' => 'person', 'done' => false, 'title' => 'Claim the workspace', 'description' => 'A person claims it.', 'page' => '/area/claim', 'url' => null, 'endpoint' => null];
+$link = ['url' => 'https://airboxhq.dev/connect/abc', 'expires_at' => '2026-12-26T10:00:00Z', 'connected_channels' => ['whatsapp'], 'created_at' => '2026-12-19T10:00:00Z'];
+$key = fn (string $mode) => ['id' => 'key_'.$mode, 'name' => $mode, 'mode' => $mode, 'key' => 'abx_'.$mode.'_secret', 'created_at' => '2026-12-19T10:00:00Z'];
 
 match (true) {
     $method === 'POST' && $rawPath === $prefix.'/messages' => reply(201, ['id' => 'msg_1', 'status' => 'queued']),
@@ -56,5 +61,19 @@ match (true) {
     $method === 'GET' && $rawPath === $prefix.'/contacts/c1/messages' => reply(200, ['data' => [['direction' => 'outbound', 'id' => 'm2', 'to' => '+77011234567'], ['direction' => 'inbound', 'id' => 'm1', 'from' => '+77011234567']], 'has_more' => true]),
     $method === 'GET' && $rawPath === $prefix.'/channels' => reply(200, ['data' => [['channel' => 'whatsapp', 'status' => 'connected']]]),
     $method === 'POST' && $rawPath === $prefix.'/test/inbound' => reply(201, ['id' => 'in_1', 'from' => '+77011234567']),
+    $method === 'POST' && $rawPath === $prefix.'/connect_link' => reply(201, $link),
+    $method === 'GET' && $rawPath === $prefix.'/connect_link' => reply(200, $link),
+    $method === 'DELETE' && $rawPath === $prefix.'/connect_link' => reply(204, ''),
+    $method === 'GET' && $rawPath === $prefix.'/workspace' && ($headers['authorization'] ?? '') === 'Bearer key_wrong' => reply(403, ['error' => ['code' => 'workspace_key_required', 'message' => 'Use a workspace key.', 'request_id' => 'req_403w']]),
+    $method === 'GET' && $rawPath === $prefix.'/workspace' => reply(200, ['workspace' => ['id' => 'ws_1', 'name' => 'Takhet'], 'claim_by' => null, 'live' => false, 'to_go_live' => [$step]]),
+    $method === 'GET' && $rawPath === $prefix.'/account' => reply(200, ['id' => 'acc_1', 'name' => 'Agency', 'created_at' => '2026-12-01T10:00:00Z', 'workspaces' => 2, 'webhook' => ['url' => null, 'events' => []]]),
+    $method === 'GET' && $rawPath === $prefix.'/account/workspaces' => reply(200, ['data' => [['id' => 'ws_1', 'name' => 'Takhet', 'live' => false, 'to_go_live' => [$step]]]]),
+    $method === 'POST' && $rawPath === $prefix.'/account/workspaces' && $replay => reply(201, ['id' => 'ws_2', 'name' => 'Client', 'live' => false, 'to_go_live' => [$step]]),
+    $method === 'POST' && $rawPath === $prefix.'/account/workspaces' => reply(201, ['id' => 'ws_2', 'name' => 'Client', 'live' => false, 'to_go_live' => [$step], 'keys' => ['live' => $key('live'), 'test' => $key('test')]]),
+    $method === 'GET' && $rawPath === $prefix.'/account/workspaces/forbidden' => reply(403, ['error' => ['code' => 'account_key_required', 'message' => 'Use an account key.', 'request_id' => 'req_403a']]),
+    $method === 'GET' && $rawPath === $prefix.'/account/workspaces/ws_1' => reply(200, ['id' => 'ws_1', 'name' => 'Takhet', 'live' => false, 'to_go_live' => [$step], 'channels' => [['channel' => 'whatsapp', 'status' => 'connected']]]),
+    $method === 'POST' && $rawPath === $prefix.'/account/workspaces/ws_1/connect_link' => reply(201, $link),
+    $method === 'GET' && $rawPath === $prefix.'/account/workspaces/ws_1/connect_link' => reply(200, $link),
+    $method === 'DELETE' && $rawPath === $prefix.'/account/workspaces/ws_1/connect_link' => reply(204, ''),
     default => reply(404, ['error' => ['code' => 'not_found', 'message' => 'Unknown route.']]),
 };
